@@ -1,0 +1,127 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id           String       @id @default(uuid())
+  email        String       @unique
+  passwordHash String
+  name         String?
+  role         String       @default("MEMBER") // ADMIN, MEMBER, OWNER
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  memberships  TeamMember[]
+  documents    Document[]
+  comments     Comment[]
+  apiKeys      ApiKey[]
+  permissions  Permission[]
+}
+
+model Team {
+  id          String       @id @default(uuid())
+  name        String
+  tier        String       @default("FREE") // FREE, ENTERPRISE
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  members     TeamMember[]
+  documents   Document[]
+  folders     Folder[]
+}
+
+model TeamMember {
+  id        String   @id @default(uuid())
+  role      String   @default("COLLABORATOR") // OWNER, ADMIN, COLLABORATOR
+  userId    String
+  teamId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, teamId])
+}
+
+model Folder {
+  id        String     @id @default(uuid())
+  name      String
+  teamId    String
+  team      Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  documents Document[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Document {
+  id         String       @id @default(uuid())
+  title      String
+  content    String       @db.Text
+  isTemplate Boolean      @default(false)
+  ownerId    String
+  teamId     String
+  folderId   String?
+  owner      User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  team       Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  folder     Folder?      @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  comments   Comment[]
+  versions   Version[]
+  shares     Share[]
+  permissions Permission[]
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+}
+
+model Comment {
+  id         String   @id @default(uuid())
+  content    String
+  resolved   Boolean  @default(false)
+  documentId String
+  userId     String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Version {
+  id         String   @id @default(uuid())
+  title      String
+  content    String   @db.Text
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+}
+
+model Permission {
+  id         String   @id @default(uuid())
+  documentId String
+  userId     String
+  role       String   @default("VIEWER") // VIEWER, EDITOR, OWNER
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, userId])
+}
+
+model Share {
+  id         String    @id @default(uuid())
+  documentId String
+  token      String    @unique
+  role       String    @default("VIEWER") // VIEWER, EDITOR
+  expiresAt  DateTime?
+  document   Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+}
+
+model ApiKey {
+  id        String    @id @default(uuid())
+  name      String
+  keyHash   String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  expiresAt DateTime?
+}

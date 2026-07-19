@@ -1,0 +1,54 @@
+name: Document Collaboration Platform CI/CD
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  lint-test-build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: collab_user
+          POSTGRES_PASSWORD: collab_password_secure
+          POSTGRES_DB: collab_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+    - name: Checkout Source Code
+      uses: actions/checkout@v3
+
+    - name: Setup Node.js Environment
+      uses: actions/setup-node@v3
+      with:
+        node-version: 20
+        cache: 'npm'
+
+    - name: Install System Dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libreoffice
+
+    - name: Install Node Dependencies
+      run: npm ci
+
+    - name: Run Prisma Generate & Lint Checks
+      run: |
+        npx prisma generate
+        npm run lint
+
+    - name: Execute Server-side Build
+      run: npm run build
+      env:
+        DATABASE_URL: "postgresql://collab_user:collab_password_secure@localhost:5432/collab_db?schema=public"
+        JWT_SECRET: "ci_testing_secure_token_placeholder"
